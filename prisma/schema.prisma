@@ -1,0 +1,107 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  MANAGER
+  GUARD
+  SUBSCRIBER
+}
+
+enum PaymentStatus {
+  PAID
+  UNPAID
+  SUBSCRIPTION
+}
+
+enum TransactionStatus {
+  SUCCESS
+  FAILED
+  PENDING
+}
+
+enum SubStatus {
+  ACTIVE
+  EXPIRED
+}
+
+model User {
+  id            String             @id @default(uuid()) @db.Uuid
+  name          String
+  email         String             @unique
+  password      String
+  role          Role
+  phoneNumber   String
+  createdAt     DateTime           @default(now())
+
+  subscriber    SubscriberProfile?
+
+  @@index([role])
+}
+
+model SubscriberProfile {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @db.Uuid
+  plateNumber       String   @unique
+  subscriptionStart DateTime
+  subscriptionEnd   DateTime
+  isActive          Boolean  @default(true)
+
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  monthlySubscriptions MonthlySubscription[]
+}
+
+model ParkingEvent {
+  id            String        @id @default(uuid()) @db.Uuid
+  plateNumber   String
+  phoneNumber   String?
+  entryTime     DateTime
+  exitTime      DateTime?
+  paymentStatus PaymentStatus
+  amount        Int
+  createdAt     DateTime      @default(now())
+
+  transaction Transaction?
+
+  @@index([plateNumber])
+  @@index([entryTime])
+  @@index([createdAt])
+}
+
+model Transaction {
+  id                String            @id @default(uuid()) @db.Uuid
+  parkingEventId    String            @unique @db.Uuid
+  momoTransactionId String?
+  amount            Int
+  status            TransactionStatus
+  createdAt         DateTime          @default(now())
+
+  parkingEvent         ParkingEvent         @relation(fields: [parkingEventId], references: [id], onDelete: Cascade)
+  monthlySubscription  MonthlySubscription?
+}
+
+model MonthlySubscription {
+  id                  String    @id @default(uuid()) @db.Uuid
+  subscriberProfileId String    @db.Uuid
+  startDate           DateTime
+  endDate             DateTime
+  status              SubStatus
+  transactionId       String?   @unique @db.Uuid
+  createdAt           DateTime  @default(now())
+
+  subscriberProfile SubscriberProfile @relation(fields: [subscriberProfileId], references: [id], onDelete: Cascade)
+  transaction       Transaction?      @relation(fields: [transactionId], references: [id])
+
+  @@index([subscriberProfileId])
+  @@index([endDate])
+}
